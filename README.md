@@ -21,10 +21,20 @@ Per onderdeel te kiezen bij stap 2:
 - **Poules met finale**: na de poules standaard per poule een eigen finale (nr. 1 tegen 2, of halve finales met nr. 1 t/m 4). Of één finale over alle poules: de nummers 1 (of 1 en 2) spelen halve finales en een finale.
 - **Knock-out**: wie verliest, ligt eruit; optioneel een troostronde voor de verliezers van ronde 1.
 - **Wisselende partners** (dubbelspel): elke ronde nieuwe duo's; iedereen speelt voor zichzelf en verzamelt punten.
-- **Koning van de baan**: winnaars schuiven een baan op, verliezers een baan af.
+- **Koning van de baan**: winnaars schuiven een baan op, verliezers een baan af. Zie hieronder.
 - **Zwitsers systeem**: een vast aantal rondes, steeds tegen iemand met ongeveer dezelfde score.
 
 Wedstrijden zijn op tijd; de stand na afloop van de tijd telt. Bij knock-out en Koning van de baan beslist bij gelijke stand een extra punt. Finales, knock-outrondes en volgende rondes worden vooraf ingeroosterd en vullen zich in zodra de uitslagen binnen zijn.
+
+## Koning van de baan
+
+- Speel je als enig onderdeel; de andere onderdelen doen dan niet mee (hun inschrijvingen blijven bewaard).
+- **Vaste banen**: kies welke baan de koningsbaan is en of de rest oplopend of aflopend volgt. Elke ronde staat iedereen op dezelfde fysieke banen.
+- **Ladder**: de rangorde van alle koppels. Per ronde spelen de bovenste op de koningsbaan, enzovoort. Winnaar een plek omhoog, verliezer een plek omlaag.
+- **Meer koppels dan banen**: *eerlijk rouleren* (elke ronde rust wie naar verhouding het meest heeft gespeeld, nooit twee keer achter elkaar; wie rust houdt zijn plek) of *drietallen vormen* (extra spelers sluiten als derde aan bij een koppel; binnen het drietal rouleert wie speelt).
+- **Uitslag**: tik per baan aan wie wint; scores invullen mag ook. Bij gelijke stand speel je een beslissend punt en tik je aan wie het won.
+- **Aanschuiven en afmelden**: nieuwe koppels doen mee vanaf de volgende ronde (of druk op "Ronde X opnieuw indelen" zolang daar nog geen uitslag is); een afgemeld koppel verliest zonder te spelen.
+- **Zaalscherm**: voor op een tv of beamer: de ronde, wie op welke baan speelt, wie rust en een klok met signaal aan het eind van de ronde.
 
 ## Poules op sterkte
 

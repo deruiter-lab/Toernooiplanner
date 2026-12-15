@@ -321,6 +321,29 @@ main { padding-top: 10px; }
 .venster-kader { position: relative; background: var(--bg); border-radius: 18px; padding: 20px; max-width: 440px; width: 100%; display: grid; gap: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
 .venster-kader h2 { margin: 0; } .venster-kader p { margin: 0; line-height: 1.5; }
 body.venster-open { overflow: hidden; }
+.wintknop { border: 1.5px solid var(--lijn); background: var(--bg); border-radius: 999px; padding: 4px 10px; font-weight: 700; font-size: 13px; cursor: pointer; color: var(--accent); white-space: nowrap; margin-left: auto; }
+.wintknop.aan { background: var(--goed, #1f8a4c); border-color: var(--goed, #1f8a4c); color: #fff; }
+.naamrij .wintknop + input.score { margin-left: 6px; }
+.kRust { padding: 2px 4px; }
+.kInfo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; border-left: 5px solid var(--oranje); background: var(--vlak); border-radius: 10px; padding: 8px 10px; font-size: 14px; }
+.zaal { position: fixed; inset: 0; z-index: 90; background: #14143a; color: #fff; overflow: auto; padding: 3vh 4vw; display: grid; gap: 2.5vh; align-content: start; font-family: var(--tekst); }
+.zaal[hidden] { display: none; }
+.zaal-sluit { position: fixed; top: 12px; right: 16px; font-size: 32px; background: transparent; color: #fff; border: 0; cursor: pointer; opacity: .6; }
+.zaal-kop { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; flex-wrap: wrap; }
+.zaal-kop h1 { font-family: var(--display); font-size: clamp(28px, 5vw, 64px); margin: 0; color: #f07f1a; }
+.zaal-klok { font-size: clamp(24px, 4vw, 56px); font-variant-numeric: tabular-nums; font-weight: 700; }
+.zaal-klok.bijna { color: #f07f1a; } .zaal-klok.tijd { color: #ff6b6b; }
+.zaal-banen { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 1.5vh 2vw; }
+.zaal-baan { background: rgba(255,255,255,.08); border-radius: 16px; padding: 1.4vh 1.5vw; display: grid; gap: .6vh; }
+.zaal-baan.koningsbaan { background: rgba(240,127,26,.22); outline: 2px solid #f07f1a; }
+.zaal-baan.klaar { opacity: .55; }
+.zb-nr { font-family: var(--display); font-size: clamp(18px, 2.2vw, 30px); color: #9db0ff; }
+.zb-wie { display: grid; font-size: clamp(18px, 2.4vw, 34px); line-height: 1.25; }
+.zb-wie .wint { color: #7ee2a8; font-weight: 700; } .zb-tegen { font-size: .55em; opacity: .6; }
+.zaal-rust { font-size: clamp(16px, 2vw, 28px); background: rgba(255,255,255,.08); border-radius: 12px; padding: 1vh 1.5vw; }
+.zaal-voet { font-size: clamp(14px, 1.6vw, 22px); opacity: .7; }
+.zaal-koning { font-family: var(--display); font-size: clamp(32px, 6vw, 80px); color: #f07f1a; }
+.zaal-ladder { font-size: clamp(18px, 2.4vw, 32px); line-height: 1.5; }
 </style>
 </head>
 <body>
@@ -334,6 +357,7 @@ body.venster-open { overflow: hidden; }
 <main class="wrap" id="inhoud"></main>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="venster" class="venster" hidden></div>
+<div id="zaal" class="zaal" hidden></div>
 <script>
 (() => {
 const OD = {
@@ -401,7 +425,7 @@ function vraag({ titel, tekst, ja, nee, gevaar, actie }) {
   setTimeout(() => { const b = v.querySelector('[data-actie="vraagNee"].knop'); if (b) b.focus(); }, 0);
 }
 function sluitVraag() { const v = $('#venster'); v.hidden = true; v.innerHTML = ''; document.body.classList.remove('venster-open'); if (vraagTerug && vraagTerug.focus) try { vraagTerug.focus({ preventScroll: true }); } catch (e) {} }
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#venster').hidden) sluitVraag(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#venster').hidden) sluitVraag(); else if (e.key === 'Escape' && zaalOpen) { zaalOpen = false; render(); } });
 // korte bevestiging onderin beeld
 let toastTimer = null;
 function toast(tekst) { const el = $('#toast'); if (!el) return; el.textContent = tekst; el.classList.add('aan'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('aan'), 2600); }
@@ -457,9 +481,10 @@ const VORMEN = {
 };
 const vormVan = d => ((S.inst.vorm || {})[d]) || 'poule';
 const vormOpt = d => ({ finale: 1, finaleWijze: 'perPoule', troost: true, rondes: 6, ...((S.inst.vormOpt || {})[d] || {}) });
+const nmEntry = id => (S.entries[id] ? entryNaam(S.entries[id]) : '?');
 const alleLeden = ids => [...new Set(ids.flatMap(id => (S.entries[id] ? S.entries[id].leden : [])))];
 // uitslag: welke kant won? (bij gelijke stand nog onbeslist)
-function winnaarKant(w) { if (w.wo) return w.wo; if (!w.score) return null; return w.score[0] > w.score[1] ? 'a' : w.score[1] > w.score[0] ? 'b' : null; }
+function winnaarKant(w) { if (w.wo) return w.wo; if (w.score && w.score[0] !== w.score[1]) return w.score[0] > w.score[1] ? 'a' : 'b'; return w.winKant || null; }
 const wedKlaar = w => w.gespeeld || vervalt(w);
 const KO_NAMEN = n => (n === 2 ? 'Finale' : n === 4 ? 'Halve finale' : n === 8 ? 'Kwartfinale' : n === 16 ? 'Achtste finale' : n === 32 ? 'Zestiende finale' : `Ronde van ${n}`);
 // knock-out schema; bronnen in volgorde van plaatsing: {entry} | {poule, plaats} | {verliezer}
@@ -585,6 +610,110 @@ function volgendeRonde(d, vorm, vorigeRonde, W, r) {
     if (t) { paren.push([s.id, t.id]); bezet.add(s.id); bezet.add(t.id); } });
   return { paren, vrij };
 }
+
+// ---------- Koning van de baan ----------
+// Speelt als enig onderdeel. De ladder is de rangorde van alle koppels; per ronde spelen de bovenste op de koningsbaan, enz.
+// Bij meer koppels dan plekken rouleert het rusten eerlijk over iedereen; wie rust houdt zijn plek.
+const koningD = () => VOLGORDE.find(d => vormVan(d) === 'koning') || null;
+const kOpt = d => ({ koningsbaan: 1, richting: 'op', overtal: 'rouleren', ...vormOpt(d) });
+// fysieke baan (0-based) voor plek j op de ladder (0 = koningsbaan)
+function fysiekeBaan(d, j) {
+  const N = Math.max(1, S.inst.banen), o = kOpt(d), k0 = Math.min(N, Math.max(1, Number(o.koningsbaan) || 1)) - 1;
+  // eerst in de gekozen richting; is de rand bereikt, dan de banen aan de andere kant, het dichtst bij de koningsbaan eerst
+  const stap = o.richting === 'af' ? -1 : 1, volg = [];
+  for (let c = k0; c >= 0 && c < N; c += stap) volg.push(c);
+  for (let c = k0 - stap; c >= 0 && c < N; c -= stap) volg.push(c);
+  return volg[j % N];
+}
+const kantWeg = id => !id || !S.entries[id] || S.entries[id].weg;
+// winnaar van een ladderwedstrijd; is één kant afgemeld, dan wint de ander zonder te spelen
+function kWinnaar(w) { if (w.leeg) return null; if (kantWeg(w.a) && !kantWeg(w.b) && !w.gespeeld) return 'b'; if (kantWeg(w.b) && !kantWeg(w.a) && !w.gespeeld) return 'a'; return winnaarKant(w); }
+const kRondeKlaar = ws => ws.some(w => !w.leeg && w.a && w.b) && ws.every(w => w.leeg || (w.a && w.b && ((kantWeg(w.a) && kantWeg(w.b)) || kWinnaar(w))));
+// ladder (rangorde van entry-ids) vóór ronde r, opgebouwd uit de startvolgorde en de uitslagen
+function koningLadder(d, W, r) {
+  const start = ((S.planning && S.planning.koningStart) || {})[d] || [];
+  const L = start.filter(id => S.entries[id]);
+  Object.values(S.entries).filter(e => e.d === d && !L.includes(e.id)).forEach(e => L.push(e.id)); // later ingeschreven: onderaan
+  for (let k = 0; k < r; k++) {
+    const ronde = W.filter(w => w.d === d && w.fase === 'ronde' && w.rondeNr === k && !w.leeg && w.a && w.b).sort((a, b) => a.baanPos - b.baanPos);
+    if (!ronde.length || !kRondeKlaar(ronde)) break;
+    const m = ronde.length, Wn = ronde.map(w => w[kWinnaar(w) || 'a']), Ln = ronde.map(w => w[(kWinnaar(w) || 'a') === 'a' ? 'b' : 'a']);
+    const nieuw = [];
+    if (m === 1) nieuw.push(Wn[0], Ln[0]);
+    else for (let j = 0; j < m; j++) nieuw.push(...(j === 0 ? [Wn[0], Wn[1]] : j === m - 1 ? [Ln[m - 2], Ln[m - 1]] : [Ln[j - 1], Wn[j + 1]]));
+    // de spelende koppels wisselen onderling van plek; wie rustte, blijft op zijn plek staan
+    const plekken = ronde.flatMap(w => [w.a, w.b]).map(id => L.indexOf(id)).filter(i => i >= 0).sort((a, b) => a - b);
+    plekken.forEach((pi, i) => { if (nieuw[i] != null) L[pi] = nieuw[i]; });
+  }
+  return L;
+}
+// wie speelt er in ronde r (paren in laddervolgorde) en wie rust
+function koningIndeling(d, W, r, plekken) {
+  const actief = new Set(actieveEntries(d).map(e => e.id)), L = koningLadder(d, W, r).filter(id => actief.has(id));
+  const m = Math.min(plekken, Math.floor(L.length / 2)), nRust = L.length - 2 * m;
+  const eerder = W.filter(w => w.d === d && w.fase === 'ronde' && w.rondeNr < r);
+  const gespeeld = {}, rust = {}, laatsteRust = {};
+  eerder.forEach(w => { if (!w.leeg && w.a && w.b) [w.a, w.b].forEach(id => { gespeeld[id] = (gespeeld[id] || 0) + 1; }); (w.rust || []).forEach(id => { rust[id] = (rust[id] || 0) + 1; laatsteRust[id] = Math.max(laatsteRust[id] ?? -1, w.rondeNr); }); });
+  // rusten: wie naar verhouding het meest heeft gespeeld; niet twee keer achter elkaar; nieuwkomers spelen eerst
+  const sleutel = id => { const g = gespeeld[id] || 0, aanw = g + (rust[id] || 0); return [laatsteRust[id] === r - 1 ? 1 : 0, aanw ? -g / aanw : 1, laatsteRust[id] ?? -1, ((L.indexOf(id) * 7 + r * 5) % (L.length || 1))]; };
+  const cmp = (a, b) => { const x = sleutel(a), y = sleutel(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
+  const rusters = new Set([...L].sort(cmp).slice(0, nRust));
+  const spelend = L.filter(id => !rusters.has(id)), paren = [];
+  for (let j = 0; j < m; j++) paren.push([spelend[2 * j], spelend[2 * j + 1]]);
+  return { paren, rust: L.filter(id => rusters.has(id)) };
+}
+// lege rondes (plekken = aantal banen) vooraf inroosteren; ronde 1 wordt meteen ingedeeld
+function maakKoning(d, oud, eigenVast) {
+  const R = Math.max(1, Number(vormOpt(d).rondes) || 6), N = Math.max(1, S.inst.banen), spelers = alleLeden(actieveEntries(d).map(e => e.id));
+  const oudeW = oud && oud.vorm && oud.vorm[d] === 'koning' ? oud.wedstrijden.filter(w => w.d === d && w.fase === 'ronde') : [];
+  const begonnen = eigenVast.length > 0, wed = []; let vorige = [];
+  for (let r = 0; r < R; r++) {
+    const oudR = oudeW.filter(w => w.rondeNr === r);
+    let ronde;
+    if (begonnen && oudR.length && (oudR.some(w => w.gespeeld) || oudR.some(w => w.ingedeeld))) {
+      ronde = oudR.filter(w => !w.gespeeld).map(w => ({ ...w })); // al ingedeelde ronde blijft zoals hij is
+      vorige = oudR; wed.push(...ronde); continue;
+    }
+    ronde = [];
+    for (let j = 0; j < N; j++) ronde.push({ id: uid('w'), d, poule: `${d}-r`, groep: `${d}-r${r}`, fase: 'ronde', vorm: 'koning', rondeNr: r, ronde: r, baanPos: j,
+      label: `Ronde ${r + 1}${j === 0 ? ' · koningsbaan' : ''}`, a: null, b: null, deps: vorige.map(x => x.id), spelers, gespeeld: false });
+    wed.push(...ronde); vorige = ronde;
+  }
+  return wed;
+}
+// na elke uitslag: volgende ronde indelen zodra de vorige klaar is; een ingedeelde ronde blijft vast
+function vulKoning(d, W) {
+  const rw = W.filter(w => w.d === d && w.fase === 'ronde'); if (!rw.length) return false;
+  const R = Math.max(...rw.map(w => w.rondeNr)); let veranderd = false;
+  const verwacht = Math.min(Math.max(1, S.inst.banen), Math.floor(actieveEntries(d).length / 2));
+  for (let r = 0; r <= R; r++) {
+    const deze = rw.filter(w => w.rondeNr === r).sort((x, y) => x.baanPos - y.baanPos);
+    if (deze.some(w => w.gespeeld || w.ingedeeld)) continue;
+    const vorigeKlaar = r === 0 || kRondeKlaar(rw.filter(w => w.rondeNr === r - 1));
+    if (vorigeKlaar) {
+      const { paren, rust } = koningIndeling(d, W, r, deze.length);
+      deze.forEach((w, j) => { const p = paren[j]; w.a = p ? p[0] : null; w.b = p ? p[1] : null; w.ingedeeld = true; if (p) delete w.leeg; else w.leeg = true; if (j === 0) w.rust = rust; else delete w.rust; });
+      veranderd = true;
+    } else deze.forEach((w, j) => { const leeg = j >= verwacht; if (w.a || w.b || w.rust || !!w.leeg !== leeg) { w.a = null; w.b = null; delete w.rust; if (leeg) w.leeg = true; else delete w.leeg; veranderd = true; } });
+  }
+  return veranderd;
+}
+// koppels: bij overtal 'drietal' worden de koppels die niet meer op een baan passen verdeeld als derde speler
+function koningDrietallen(d) {
+  if (vormVan(d) !== 'koning' || kOpt(d).overtal !== 'drietal') return;
+  const max = 2 * Math.max(1, S.inst.banen);
+  let teams = actieveEntries(d);
+  while (teams.length > max) {
+    const weg = [...teams].reverse().find(e => e.auto && e.leden.length === 2 && !gespeeldDoor(e.id)); if (!weg) break;
+    if (teams.filter(e => e !== weg && e.leden.length === 2).length < 2) break; // geen plek meer voor twee extra spelers: dan rouleren
+    delete S.entries[weg.id]; teams = actieveEntries(d);
+    weg.leden.forEach(id => { const k = [...teams].reverse().find(e => e.leden.length === 2) || teams.find(e => e.leden.length < 3); if (k) k.leden.push(id); });
+  }
+}
+function herindelenNaWijziging(w) {
+  if (w.vorm !== 'koning' || !S.planning) return;
+  S.planning.wedstrijden.filter(x => x.d === w.d && x.fase === 'ronde' && x.rondeNr > w.rondeNr && !x.gespeeld).forEach(x => { if (!S.planning.wedstrijden.some(y => y.d === x.d && y.rondeNr === x.rondeNr && y.gespeeld)) delete x.ingedeeld; });
+}
 // vul tegenstanders in die pas bekend zijn na eerdere uitslagen (finales, knock-out, volgende rondes)
 function vulVervolg() {
   if (!S.planning) return;
@@ -612,6 +741,7 @@ function vulVervolg() {
     });
     // rondes van Koning van de baan en Zwitsers
     VOLGORDE.forEach(d => {
+      if (W.some(w => w.d === d && w.fase === 'ronde' && w.vorm === 'koning')) { if (vulKoning(d, W)) veranderd = true; return; }
       const rw = W.filter(w => w.d === d && w.fase === 'ronde'); if (!rw.length) return;
       const R = Math.max(...rw.map(w => w.rondeNr));
       for (let r = 1; r <= R; r++) {
@@ -897,6 +1027,7 @@ function plan(open, vast, startSlot) {
   return open;
 }
 
+let koningOpnieuwLoten = false;
 function maakPlanning(opnieuwIndelen) {
   const oud = S.planning;
   const vast = S.inst.bijhouden ? gespeeld() : [];
@@ -908,7 +1039,7 @@ function maakPlanning(opnieuwIndelen) {
     poules[d] = [];
     if (actieveEntries(d).length < 2) return;
     // loopt dit onderdeel al (knock-out, finale of rondes)? dan blijft de opzet staan en wordt alleen de rest opnieuw ingeroosterd
-    if (['poulefinale', 'knockout', 'koning', 'zwitsers'].includes(vorm) && eigenVast.length && oud && oud.vorm && oud.vorm[d] === vorm) {
+    if (['poulefinale', 'knockout', 'zwitsers'].includes(vorm) && eigenVast.length && oud && oud.vorm && oud.vorm[d] === vorm) {
       poules[d] = oud.poules[d] || [];
       oud.wedstrijden.filter(w => w.d === d && !w.gespeeld).forEach(w => open.push({ ...w }));
       return;
@@ -944,19 +1075,28 @@ function maakPlanning(opnieuwIndelen) {
       if (vormOpt(d).troost && ko.eerste.length >= 2) open.push(...bouwKO(d, ko.eerste.map(w => ({ verliezer: w.id })), `${d}-troost`, 'Troost: ', spelersD).wed);
     } else if (vorm === 'wisselend') {
       open.push(...maakWisselend(d, eigenVast));
-    } else if (vorm === 'koning' || vorm === 'zwitsers') {
+    } else if (vorm === 'koning') {
+      open.push(...maakKoning(d, oud, eigenVast));
+    } else if (vorm === 'zwitsers') {
       open.push(...maakRondes(d, vorm));
     }
   });
+  // startvolgorde van de koningsladder: bewaren bij opnieuw plannen (nieuwe koppels onderaan), anders loten
+  const kd = koningD(), koningStart = {};
+  if (kd) { const oudStart = oud && oud.koningStart && oud.koningStart[kd] && !koningOpnieuwLoten ? oud.koningStart[kd].filter(id => S.entries[id]) : null;
+    koningStart[kd] = oudStart && oudStart.length ? [...oudStart, ...schudOrig(actieveEntries(kd).map(e => e.id).filter(id => !oudStart.includes(id)))] : schudOrig(actieveEntries(kd).map(e => e.id)); }
+  koningOpnieuwLoten = false;
   zetDeps([...vast, ...open]);
   const startSlot = vast.length ? Math.max(...vast.map(w => w.slot)) + 1 : 0;
   plan(open, vast, startSlot);
-  S.planning = { wedstrijden: [...vast, ...open], poules, vorm: VOLGORDE.reduce((o, d) => ({ ...o, [d]: vormVan(d) }), {}), vanafSlot: vast.length ? startSlot : null, handtekening: handtekening(), basis: sigTot('onderdelen'), inst: instKey(S.inst), gemaakt: new Date().toISOString() };
+  open.forEach(w => { if (w.vorm === 'koning' && w.fase === 'ronde') w.baan = fysiekeBaan(w.d, w.baanPos); }); // vaste banen: koningsbaan, dan op volgorde
+  S.planning = { koningStart, wedstrijden: [...vast, ...open], poules, vorm: VOLGORDE.reduce((o, d) => ({ ...o, [d]: vormVan(d) }), {}), vanafSlot: vast.length ? startSlot : null, handtekening: handtekening(), basis: sigTot('onderdelen'), inst: instKey(S.inst), gemaakt: new Date().toISOString() };
   vulVervolg();
   filterSpeler = '';
   wijzig();
 }
 function handtekening() {
+  if (koningD()) return JSON.stringify(['koning', koningD()]); // koppels erbij of eraf: doen mee vanaf de volgende ronde, geen nieuwe planning nodig
   return JSON.stringify(VOLGORDE.map(d => actieveEntries(d).map(e => e.id + ':' + e.leden.join('+') + (vastePoule(e) != null ? '@' + e.poule : '')).sort()));
 }
 const verouderd = () => S.planning && S.planning.handtekening !== handtekening();
@@ -988,7 +1128,7 @@ function namenVan(w, kant) {
 // Een stap is vanzelf voltooid zodra de gegevens kloppen; bevestigen is niet nodig.
 // De planning onthoudt op basis van welke spelers en inschrijvingen hij is gemaakt: verandert er iets, dan is hij verouderd.
 const sigSpelers = () => JSON.stringify(S.spelers.filter(p => !p.afwezig).map(p => p.id + p.sexe).sort());
-const sigTot = k => (k === 'spelers' ? sigSpelers() : sigSpelers() + '#' + handtekening());
+const sigTot = k => (k === 'spelers' ? sigSpelers() : koningD() ? 'koning#' + handtekening() : sigSpelers() + '#' + handtekening());
 const stappenData = () => (S.stappen = S.stappen || {});
 const aantalAanwezig = () => S.spelers.filter(p => !p.afwezig).length;
 const genoegInschrijvingen = () => VOLGORDE.some(d => actieveEntries(d).length >= (vormVan(d) === 'wisselend' ? 4 : 2));
@@ -1068,6 +1208,7 @@ function render() {
   tekenen();
   if (anker) { const n = zichtbaar(anker.sel); if (n) { const d = n.getBoundingClientRect().top - anker.top; if (Math.abs(d) > 1) window.scrollBy(0, d); } }
   if (scoreVak) { const n = zichtbaar(`input.score[data-score="${CSS.escape(scoreVak.id)}"][data-kant="${scoreVak.kant}"]`); if (n) { const bezig = n.value !== scoreVak.waarde; if (bezig) n.value = scoreVak.waarde; zetInScore(n, bezig); } }
+  zaalTeken();
 }
 // ---------- scores snel invullen ----------
 // bezig: er wordt in dit vak nog getypt (waarde nog niet opgeslagen), dan niet selecteren maar verder laten typen
@@ -1238,6 +1379,8 @@ function bevestigAfmelden() {
 
 // kan een onderdeel gespeeld worden met de aanwezige spelers? (minstens twee deelnemers of koppels)
 function mogelijk(d) {
+  const kd = VOLGORDE.find(x => ((S.inst.vorm || {})[x]) === 'koning');
+  if (kd && kd !== d) return { ok: false, reden: `Koning van de baan (${OD[kd].naam.toLowerCase()}) speel je als enig onderdeel.` };
   const od = OD[d], aw = S.spelers.filter(p => !p.afwezig), H = aw.filter(p => p.sexe === 'H').length, D = aw.length - H, inv = S.inst.invallers;
   const mv = s => (s === 'H' ? 'heren' : 'dames');
   if (od.type === 'E') {
@@ -1264,6 +1407,7 @@ function rOnderdelen() {
     else if (od.type === 'E') toevoegen = `<select id="add1-${d}" aria-label="Speler">${opt(vrij(od.sexe), 'Kies speler…')}</select>`;
     else if (od.type === 'D') toevoegen = `<select id="add1-${d}" aria-label="Speler 1">${opt(vrij(od.sexe), 'Speler 1…', od.sexe)}</select><select id="add2-${d}" aria-label="Speler 2">${opt(vrij(od.sexe), 'Speler 2…', od.sexe)}</select>`;
     else toevoegen = `<select id="add1-${d}" aria-label="Heer">${opt(vrij('H'), 'Heer…', 'H')}</select><select id="add2-${d}" aria-label="Dame">${opt(vrij('D'), 'Dame…', 'D')}</select>`;
+    if (vorm === 'koning' && kOpt(d).overtal === 'drietal' && od.type !== 'E') toevoegen += `<select id="add3-${d}" aria-label="Derde speler (optioneel)"><option value="">Derde speler (optioneel)…</option>${S.spelers.filter(p => !p.afwezig && !speeltIn(p.id, d)).map(p => `<option value="${p.id}">${esc(p.naam)}</option>`).join('')}</select>`;
     const auto = lijst.filter(e => e.auto), autoGebruikt = auto.some(e => gespeeldDoor(e.id));
     const overH = los ? [] : od.type === 'D' ? vrij(od.sexe) : [...vrij('H'), ...vrij('D')];
     const snel = los
@@ -1287,6 +1431,13 @@ function rOnderdelen() {
           : `<option value="1" ${String(vo.finale) === '1' ? 'selected' : ''}>Nummer 1 per poule door</option><option value="2" ${String(vo.finale) === '2' ? 'selected' : ''}>Nummers 1 en 2 door</option>`}</select>`; })() : ''}
       ${vorm === 'knockout' ? `<label class="klein" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-vopt="${d}" data-optnaam="troost" ${vo.troost ? 'checked' : ''}><span>Troostronde voor de verliezers van ronde 1</span></label>` : ''}
       ${['wisselend', 'koning', 'zwitsers'].includes(vorm) ? `<label class="klein rij" style="gap:6px">Aantal rondes <input type="number" min="1" max="30" value="${vo.rondes}" data-vopt="${d}" data-optnaam="rondes" style="width:70px"></label>` : ''}
+      ${vorm === 'koning' ? (() => { const o = kOpt(d), N = Math.max(1, S.inst.banen), banen = [...Array(N).keys()].map(j => fysiekeBaan(d, j) + 1), begonnen = gespeeld().some(w => w.d === d);
+        return `<label class="klein rij" style="gap:6px">Koningsbaan <select data-vopt="${d}" data-optnaam="koningsbaan" aria-label="Welke baan is de koningsbaan">${[...Array(N).keys()].map(i => `<option value="${i + 1}" ${Number(o.koningsbaan) === i + 1 ? 'selected' : ''}>baan ${i + 1}</option>`).join('')}</select>
+          <select data-vopt="${d}" data-optnaam="richting" aria-label="Volgorde van de andere banen"><option value="op" ${o.richting !== 'af' ? 'selected' : ''}>daarna oplopend</option><option value="af" ${o.richting === 'af' ? 'selected' : ''}>daarna aflopend</option></select></label>
+        <p class="klein zacht" style="margin:0">Volgorde van hoog naar laag: ${banen.map((b, i) => i === 0 ? `<b>baan ${b} (koningsbaan)</b>` : 'baan ' + b).join(' → ')}</p>
+        <label class="klein rij" style="gap:6px">Meer koppels dan banen <select data-vopt="${d}" data-optnaam="overtal" aria-label="Bij meer koppels dan plekken"><option value="rouleren" ${o.overtal !== 'drietal' ? 'selected' : ''}>eerlijk rouleren (om de beurt rust)</option><option value="drietal" ${o.overtal === 'drietal' ? 'selected' : ''}>drietallen vormen</option></select></label>
+        <p class="klein zacht" style="margin:0">${o.overtal === 'drietal' ? `Er passen ${2 * N} koppels op ${N} banen. Extra spelers sluiten als derde aan bij een koppel; binnen een drietal rouleert wie er speelt.` : `Er passen ${2 * N} koppels op ${N} banen. Zijn er meer, dan rust elke ronde wie naar verhouding het meest heeft gespeeld; wie rust, houdt zijn plek op de ladder.`}</p>
+        ${S.planning && S.planning.koningStart && S.planning.koningStart[d] && !begonnen ? `<div class="rij"><button class="knop klein" type="button" data-actie="koningLoten">Startvolgorde opnieuw loten</button></div>` : ''}`; })() : ''}
       <p class="klein zacht">${VORMEN[vorm].uitleg}</p></div>`;
     // ingeklapt: alleen naam, toernooivorm en aantal; klik om in te stellen en in te schrijven
     return `<details class="od-kaart od-klap" data-blok="od-${d}" ${blokOpen('od-' + d)}><summary class="od-kop"><h3>${chip(d)} ${od.naam}</h3><span class="od-samen"><span class="klein zacht">${VORMEN[vorm].naam}</span><b class="klein">${pv ? pv.tekst + ' · ' : ''}${lijst.length} ${los ? (lijst.length === 1 ? 'speler' : 'spelers') : (lijst.length === 1 ? 'koppel' : 'koppels')}</b></span><span class="pijl" aria-hidden="true"></span></summary><div class="od-inhoud">
@@ -1350,18 +1501,66 @@ function samenstellen(d, pool, pi) {
 const gespeeldDoor = id => S.planning && S.planning.wedstrijden.some(w => w.gespeeld && (w.a === id || w.b === id));
 // opnieuw loten kan zolang er met deze koppels nog niet gespeeld is; staat er al een planning, dan vraagt de tool daarna om opnieuw te plannen
 function hussel(d) {
+  husselKern(d); koningDrietallen(d);
+}
+function husselKern(d) {
   const auto = actieveEntries(d).filter(e => e.auto);
   if (auto.some(e => gespeeldDoor(e.id))) return;
   auto.forEach(e => { if (inGebruik(e.id)) e.weg = true; else delete S.entries[e.id]; });
   samenstellen(d);
 }
 function inschrijven(d) {
-  const a = $(`#add1-${d}`).value, b = $(`#add2-${d}`) ? $(`#add2-${d}`).value : null;
+  const a = $(`#add1-${d}`).value, b = $(`#add2-${d}`) ? $(`#add2-${d}`).value : null, c = $(`#add3-${d}`) ? $(`#add3-${d}`).value : '';
   const los = OD[d].type === 'E' || vormVan(d) === 'wisselend';
   if (!a || (!los && (!b || a === b))) return;
-  const id = uid('e'); S.entries[id] = { id, d, leden: los ? [a] : [a, b] };
+  const id = uid('e'); S.entries[id] = { id, d, leden: los ? [a] : [a, b, ...(c && c !== a && c !== b ? [c] : [])] };
+  if (vormVan(d) === 'koning' && S.planning && gespeeld().some(w => w.d === d)) setTimeout(() => toast('Doet mee vanaf de volgende ronde die nog ingedeeld moet worden'), 1600);
   wijzig(); toast(`${entryNaam(S.entries[id])} toegevoegd aan ${OD[d].naam.toLowerCase()}`);
 }
+
+// huidige ronde van Koning van de baan: de eerste ingedeelde ronde die nog niet klaar is
+function koningHuidig() {
+  const d = koningD(); if (!d || !S.planning) return null;
+  const R = S.planning.wedstrijden.filter(w => w.d === d && w.fase === 'ronde'); if (!R.length) return null;
+  const rmax = Math.max(...R.map(w => w.rondeNr));
+  for (let r = 0; r <= rmax; r++) { const rr = R.filter(w => w.rondeNr === r && !w.leeg && w.a && w.b); if (!rr.length) return null; if (!kRondeKlaar(rr)) return { d, r, rr, begonnen: rr.some(w => w.gespeeld), rust: (R.find(w => w.rondeNr === r && w.rust) || {}).rust || [] }; }
+  return { d, r: rmax + 1, klaar: true };
+}
+function koningInfo() {
+  const h = koningHuidig(); if (!h || h.klaar) return '';
+  return `<div class="kInfo"><span><b>Ronde ${h.r + 1}</b> speelt nu${h.rust.length ? ` · rust: ${h.rust.map(id => esc(nmEntry(id))).join(', ')}` : ''}. Tik per baan aan wie wint (bij gelijke stand: het beslissende punt).</span>
+    ${h.begonnen ? '' : `<button class="knop klein" type="button" data-actie="herindelen" data-d="${h.d}" data-r="${h.r}" title="Na aanschuiven of afmelden">Ronde ${h.r + 1} opnieuw indelen</button>`}</div>`;
+}
+// ---------- zaalscherm (tv of beamer): wat speelt er nu, wie rust, hoe lang nog ----------
+let zaalOpen = false, zaalKlok = null, zaalPiep = null;
+function zaalInhoud() {
+  if (!S.planning) return '<p>Nog geen planning.</p>';
+  const W = S.planning.wedstrijden.filter(w => !w.leeg && !vervalt(w));
+  const h = koningHuidig();
+  let nu, titel, rust = [];
+  if (h && !h.klaar) { nu = h.rr; titel = `Ronde ${h.r + 1}`; rust = h.rust; }
+  else if (h && h.klaar) { const ladder = koningLadder(h.d, S.planning.wedstrijden, h.r).filter(id => S.entries[id] && !S.entries[id].weg); return `<div class="zaal-kop"><h1>👑 Koning van de baan</h1></div><div class="zaal-koning">${esc(nmEntry(ladder[0]))}</div><ol class="zaal-ladder">${ladder.slice(0, 10).map(id => `<li>${esc(nmEntry(id))}</li>`).join('')}</ol>`; }
+  else { const open = W.filter(w => !w.gespeeld); if (!open.length) return '<div class="zaal-kop"><h1>Alle wedstrijden zijn gespeeld</h1></div>'; const s0 = Math.min(...open.map(w => w.slot)); nu = W.filter(w => w.slot === s0); titel = `${toTijd(tijdVan(s0))} – ${toTijd(tijdVan(s0) + S.inst.duur)}`; }
+  const slot = Math.min(...nu.map(w => w.slot)), eind = tijdVan(slot) + S.inst.duur;
+  const rij = w => `<div class="zaal-baan ${w.gespeeld ? 'klaar' : ''} ${w.baanPos === 0 && w.vorm === 'koning' ? 'koningsbaan' : ''}"><div class="zb-nr">${w.baanPos === 0 && w.vorm === 'koning' ? '👑 ' : ''}Baan ${w.baan + 1}</div>
+    <div class="zb-wie"><span class="${w.gespeeld && winnaarKant(w) === 'a' ? 'wint' : ''}">${esc(namenVan(w, 'a'))}</span><span class="zb-tegen">tegen</span><span class="${w.gespeeld && winnaarKant(w) === 'b' ? 'wint' : ''}">${esc(namenVan(w, 'b'))}</span></div></div>`;
+  return `<div class="zaal-kop"><h1>${titel}</h1><div class="zaal-klok" data-eind="${eind}"></div></div>
+    <div class="zaal-banen">${[...nu].sort((a, b) => a.baan - b.baan).map(rij).join('')}</div>
+    ${rust.length ? `<div class="zaal-rust">Rust deze ronde: ${rust.map(id => esc(nmEntry(id))).join(' · ')}</div>` : ''}
+    <div class="zaal-voet">Winnaar een baan omhoog ↑ · verliezer een baan omlaag ↓ · gelijk: beslissend punt</div>`;
+}
+function zaalTeken() {
+  const z = $('#zaal'); if (!z) return;
+  if (!zaalOpen) { z.hidden = true; z.innerHTML = ''; clearInterval(zaalKlok); zaalKlok = null; document.body.classList.remove('venster-open'); return; }
+  z.hidden = false; document.body.classList.add('venster-open');
+  z.innerHTML = `<button class="zaal-sluit" type="button" data-actie="zaalSluit" aria-label="Zaalscherm sluiten">×</button>${zaalInhoud()}`;
+  const tik = () => { const k = z.querySelector('.zaal-klok'); if (!k) return; const nu = new Date(), min = nu.getHours() * 60 + nu.getMinutes() + nu.getSeconds() / 60, rest = Number(k.dataset.eind) - min;
+    if (rest > S.inst.duur) { k.textContent = `begint om ${toTijd(Number(k.dataset.eind) - S.inst.duur)}`; k.className = 'zaal-klok'; }
+    else if (rest > 0) { const s = Math.ceil(rest * 60); k.textContent = `nog ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; k.className = 'zaal-klok' + (s <= 60 ? ' bijna' : ''); zaalPiep = k.dataset.eind; }
+    else { k.textContent = 'Tijd! Rond af en geef de uitslag door'; k.className = 'zaal-klok tijd'; if (zaalPiep === k.dataset.eind) { zaalPiep = null; piep(); } } };
+  tik(); clearInterval(zaalKlok); zaalKlok = setInterval(tik, 1000);
+}
+function piep() { try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; o.connect(g); g.connect(c.destination); g.gain.setValueAtTime(0.25, c.currentTime); o.start(); o.stop(c.currentTime + 1.2); } catch (e) {} }
 
 function rPlanning() {
   if (!S.planning) {
@@ -1369,7 +1568,7 @@ function rPlanning() {
     return `<div class="paneel"><h2>Planning</h2>${uitleg('Vul de tijden en banen in en klik op Planning maken.', `Elk onderdeel wordt in één poule gespeeld (iedereen tegen iedereen), tenzij je bij Onderdelen meer poules kiest. Niemand staat op twee banen tegelijk. De tool zoekt het kortste rooster en laat daarna zo weinig mogelijk mensen meer dan ${S.inst.maxAE} wedstrijden achter elkaar spelen.`)}
       <div class="rij" style="align-items:flex-end"><div class="veld"><label for="p-start">Begintijd</label><input id="p-start" type="time" value="${esc(S.inst.start)}" data-inst="start"></div><div class="veld"><label for="p-eind">Eindtijd</label><input id="p-eind" type="time" value="${esc(S.inst.eind)}" data-inst="eind"></div><div class="veld kort"><label for="p-duur">Wedstrijdduur (min)</label><input id="p-duur" type="number" min="4" max="40" value="${S.inst.duur}" data-inst="duur"></div><div class="veld kort"><label for="p-pauze">Pauze tussen wedstrijden (min)</label><input id="p-pauze" type="number" min="0" max="30" value="${S.inst.pauze}" data-inst="pauze"></div><div class="veld" style="max-width:180px"><label for="p-banen">Beschikbare banen</label><input id="p-banen" type="number" min="1" step="1" value="${S.inst.banen}" data-inst="banen"></div><button class="knop primair" type="button" data-actie="plan" ${n ? '' : 'disabled'}>Planning maken</button>${n ? '' : '<span class="klein zacht">Schrijf eerst in elk geval één onderdeel twee deelnemers in.</span>'}</div></div>`;
   }
-  const W = S.planning.wedstrijden, N = Math.max(1, ...W.map(w => w.baan + 1));
+  const W = S.planning.wedstrijden.filter(w => !(w.vorm === 'koning' && w.leeg && !w.gespeeld)), N = Math.max(1, ...W.map(w => w.baan + 1));
   const slots = [...new Set(W.map(w => w.slot))].sort((a, b) => a - b);
   const vanaf = S.planning.vanafSlot;
   const ids = new Set(W.flatMap(spelersVan));
@@ -1392,8 +1591,11 @@ function rPlanning() {
     const vink = S.inst.bijhouden && planModus === 'spelen' && w.gespeeld ? '<span class="chip goed">gespeeld</span>' : '';
     const bekend = !!(w.ka || (w.a && w.b));
     const score = k => S.inst.bijhouden && planModus === 'spelen' && !vervalt(w) && bekend ? `<input class="score" type="number" inputmode="numeric" min="0" max="99" data-score="${w.id}" data-kant="${k}" value="${w['s' + k] ?? ''}" aria-label="Punten ${esc(namenVan(w, k))}">` : '';
-    const wa = w.score && w.score[0] > w.score[1], wb = w.score && w.score[1] > w.score[0];
-    return `<div class="wed ${cls}"><div class="titel"><span>${w.d}${w.label ? ' ' + esc(w.label.replace('Poule ', '')) : ''}</span>${w.wo ? '<span>w.o.</span>' : w.leeg ? '<span>vervalt</span>' : vervalt(w) ? '<span>vervalt</span>' : !bekend ? '<span>volgt</span>' : vink}</div>${w.score && w.score[0] === w.score[1] && (w.fase === 'ko' || w.vorm === 'koning') ? '<div class="klein" style="color:var(--fout)">Gelijk: speel een beslissend punt en vul dat mee in.</div>' : ''}<div class="naamrij ${wa ? 'winst' : ''}"><span>${esc(namenVan(w, 'a'))}</span>${score('a')}</div>${rustVan(w, 'a').map(x => `<div class="rust">rust: ${esc(naam(x))}</div>`).join('')}<div class="tegen">tegen</div><div class="naamrij ${wb ? 'winst' : ''}"><span>${esc(namenVan(w, 'b'))}</span>${score('b')}</div>${rustVan(w, 'b').map(x => `<div class="rust">rust: ${esc(naam(x))}</div>`).join('')}</div>`;
+    const wk = w.gespeeld ? winnaarKant(w) : null, wa = wk === 'a', wb = wk === 'b';
+    const koning = w.vorm === 'koning' && S.inst.bijhouden && planModus === 'spelen' && !vervalt(w) && bekend;
+    const wint = k => koning ? `<button type="button" class="wintknop ${w.winKant === k || (w.gespeeld && wk === k) ? 'aan' : ''}" data-actie="winnaar" data-id="${w.id}" data-k="${k}" aria-pressed="${wk === k}" aria-label="${esc(namenVan(w, k))} wint">${wk === k ? '✓ wint' : 'wint'}</button>` : '';
+    const gelijk = w.score && w.score[0] === w.score[1] && !w.winKant && (w.fase === 'ko' || w.vorm === 'koning');
+    return `<div class="wed ${cls}"><div class="titel"><span>${w.d}${w.label ? ' ' + esc(w.label.replace('Poule ', '')) : ''}</span>${w.wo ? '<span>w.o.</span>' : w.leeg ? '<span>vervalt</span>' : vervalt(w) ? '<span>vervalt</span>' : !bekend ? '<span>volgt</span>' : vink}</div>${gelijk ? `<div class="klein" style="color:var(--fout)">Gelijk: speel een beslissend punt${w.vorm === 'koning' ? ' en tik aan wie het won' : ' en vul dat mee in'}.</div>` : ''}<div class="naamrij ${wa ? 'winst' : ''}"><span>${esc(namenVan(w, 'a'))}</span>${wint('a')}${score('a')}</div>${rustVan(w, 'a').map(x => `<div class="rust">rust: ${esc(naam(x))}</div>`).join('')}<div class="tegen">tegen</div><div class="naamrij ${wb ? 'winst' : ''}"><span>${esc(namenVan(w, 'b'))}</span>${wint('b')}${score('b')}</div>${rustVan(w, 'b').map(x => `<div class="rust">rust: ${esc(naam(x))}</div>`).join('')}</div>`;
   };
   const rijen = slots.map((s, i) => rustRij(s) + `<tr class="${vanaf != null && s === vanaf ? 'grens' : ''} ${tijdVan(s) + S.inst.duur > eindM ? 'naeind' : ''} ${s === eersteTeLaat ? 'eindlijn' : ''}"><td class="tijd">${toTijd(tijdVan(s))}<div class="tot">tot ${toTijd(tijdVan(s) + S.inst.duur)}</div></td>${Array.from({ length: N }, (_, b) => {
     const w = W.find(x => x.slot === s && x.baan === b); return w ? `<td>${kaartVan(w)}</td>` : '<td></td>';
@@ -1432,7 +1634,7 @@ function rPlanning() {
   const pvorm = d => (S.planning.vorm || {})[d] || 'poule';
   const poules = VOLGORDE.filter(d => W.some(w => w.d === d)).map(d => !['poule', 'poulefinale'].includes(pvorm(d)) ? `<div class="rij" style="gap:6px">${chip(d)} <span class="chip">${VORMEN[pvorm(d)].naam}</span><span class="chip">${W.filter(w => w.d === d).length} wedstrijden</span></div>` : `<div class="rij" style="gap:6px">${chip(d)} ${pvorm(d) === 'poulefinale' ? '<span class="chip">met finale</span> ' : ''}${S.planning.poules[d].map((p, i) => `<span class="chip">${S.planning.poules[d].length > 1 ? 'Poule ' + 'ABCDEFGH'[i] + ': ' : ''}${p.length} ${OD[d].type === 'E' ? 'spelers' : 'koppels'}</span>`).join(' ')}</div>`).join('');
   const totaal = W.filter(w => !vervalt(w)).length;
-  if (planModus === 'spelen') return `${banner()}<div class="paneel"><div class="rij" style="justify-content:space-between"><h2>Uitslagen</h2><span class="rij" style="gap:8px"><span class="chip ${vast >= totaal ? 'goed' : ''}">${vast} van ${totaal} gespeeld</span><button class="knop klein" type="button" data-tab="stand">${vast >= totaal ? 'Eindstand' : 'Tussenstand'} →</button></span></div>
+  if (planModus === 'spelen') return `${banner()}<div class="paneel"><div class="rij" style="justify-content:space-between"><h2>Uitslagen</h2><span class="rij" style="gap:8px"><span class="chip ${vast >= totaal ? 'goed' : ''}">${vast} van ${totaal} gespeeld</span><button class="knop klein" type="button" data-actie="zaalOpen">Zaalscherm</button><button class="knop klein" type="button" data-tab="stand">${vast >= totaal ? 'Eindstand' : 'Tussenstand'} →</button></span></div>${koningInfo()}
     ${uitleg('Vul na elke wedstrijd de punten van beide kanten in.', `Na twee cijfers springt de cursor vanzelf naar het volgende lege vakje; een score van één cijfer bevestig je met Enter of Volgende. Tik je zelf op een vakje, dan blijft de cursor daar en kun je de score overtypen. Met beide scores ingevuld telt de wedstrijd als gespeeld; maak je een vakje leeg, dan is hij weer open. De stand per poule zie je bij Stand. Valt er iemand uit, meld die dan af bij stap 1: gespeelde wedstrijden blijven staan en de rest wordt opnieuw ingepland${vanaf != null ? ' (vanaf de groene lijn)' : ''}.`)}
     <div class="rij" style="align-items:flex-end;justify-content:space-between"><div class="veld" style="min-width:220px"><label for="filter">Markeer speler</label><select id="filter"><option value="">Iedereen</option>${opties}</select></div>
       <div class="schakel" role="group" aria-label="Weergave"><button type="button" data-weergave="lijst" aria-pressed="${weergave === 'lijst'}">Onder elkaar</button><button type="button" data-weergave="diagram" aria-pressed="${weergave === 'diagram'}">Rondes naast elkaar</button></div></div></div>
@@ -1530,11 +1732,15 @@ function rStand() {
         <div class="tabel-box"><table class="lijst stand"><thead><tr><th>#</th><th>${OD[d].type === 'E' ? 'Speler' : 'Koppel'}</th><th class="num">W</th><th class="num">Punten</th><th class="num">Saldo</th></tr></thead>
         <tbody>${stand.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(nmE(s.id))}</td><td class="num">${s.w}</td><td class="num">${s.pv}-${s.pt}</td><td class="num">${s.pv - s.pt > 0 ? '+' : ''}${s.pv - s.pt}</td></tr>`).join('')}</tbody></table></div><p class="klein zacht">Een ronde vrij telt als gewonnen.</p></div>`;
     }
-    // koning van de baan: volgorde na de laatst gespeelde ronde
-    let laatste = -1; for (let r = 0; r <= rmax; r++) if (R.filter(w => w.rondeNr === r && !w.leeg).every(w => w.gespeeld && winnaarKant(w)) && R.some(w => w.rondeNr === r && w.gespeeld)) laatste = r;
-    const orde = laatste < 0 ? [] : R.filter(w => w.rondeNr === laatste && !w.leeg).sort((a, b) => a.baanPos - b.baanPos).flatMap(w => { const k = winnaarKant(w); return [w[k], w[k === 'a' ? 'b' : 'a']]; });
-    return `<div class="od-kaart">${kop(d, `Koning van de baan · ${laatste < 0 ? 'nog geen ronde gespeeld' : `na ronde ${laatste + 1} van ${rmax + 1}`}`)}${klaarR && orde.length ? `<span class="chip goed">Koning van de baan: ${esc(nmE(orde[0]))}</span>` : ''}
-      <ol>${orde.map((id, i) => `<li>${esc(nmE(id))} <span class="klein zacht">${i < 2 ? '· koningsbaan' : '· baan ' + (Math.floor(i / 2) + 1)}</span></li>`).join('') || '<li class="zacht">Nog geen uitslagen.</li>'}</ol></div>`;
+    // koning van de baan: de ladder na de laatst afgeronde ronde, met per koppel gespeeld / gewonnen / keren op de koningsbaan
+    let laatste = -1; for (let r = 0; r <= rmax; r++) { const rr = R.filter(w => w.rondeNr === r && !w.leeg && w.a && w.b); if (rr.length && rr.some(w => w.gespeeld) && kRondeKlaar(rr)) laatste = r; else break; }
+    const ladder = koningLadder(d, Wall, laatste + 1).filter(id => S.entries[id] && !S.entries[id].weg);
+    const tel = {}; R.filter(w => w.gespeeld).forEach(w => { const k = kWinnaar(w); [w.a, w.b].forEach(id => { const t = tel[id] = tel[id] || { g: 0, w: 0, k: 0 }; t.g++; if (w[k] === id) t.w++; if (w.baanPos === 0 && w[k] === id) t.k++; }); });
+    const t = id => tel[id] || { g: 0, w: 0, k: 0 };
+    return `<div class="od-kaart">${kop(d, `Koning van de baan · ${laatste < 0 ? 'nog geen ronde gespeeld' : `na ronde ${laatste + 1} van ${rmax + 1}`}`)}${klaarR && ladder.length ? `<span class="chip goed">👑 Koning van de baan: ${esc(nmE(ladder[0]))}</span>` : ''}
+      <div class="tabel-box"><table class="lijst stand"><thead><tr><th>#</th><th>${OD[d].type === 'E' ? 'Speler' : 'Koppel'}</th><th class="num" title="gespeeld">G</th><th class="num" title="gewonnen">W</th><th class="num" title="keren gewonnen op de koningsbaan">👑</th></tr></thead>
+      <tbody>${ladder.map((id, i) => `<tr><td>${i + 1}</td><td>${esc(nmE(id))}</td><td class="num">${t(id).g}</td><td class="num">${t(id).w}</td><td class="num">${t(id).k || ''}</td></tr>`).join('')}</tbody></table></div>
+      <p class="klein zacht">De volgorde is de ladder: winnaars schuiven op, verliezers af. Bovenaan staat de koning.</p></div>`;
   }).join('');
   const Wg = S.planning.wedstrijden.filter(x => !vervalt(x)), ng = Wg.filter(x => x.gespeeld).length, alles = Wg.length > 0 && ng >= Wg.length;
   return `<div class="paneel"><div class="rij" style="justify-content:space-between"><h2>${alles ? 'Eindstand' : 'Tussenstand'}</h2><span class="chip ${alles ? 'goed' : ''}">${ng} van ${Wg.length} gespeeld</span></div>
@@ -1626,6 +1832,17 @@ document.addEventListener('click', e => {
     case 'verwijder': { const p = speler(id); S.spelers = S.spelers.filter(x => x.id !== id); wijzig(); if (p) toast(`${p.naam} verwijderd`); break; }
     case 'inschrijven': inschrijven(t.dataset.d); break;
     case 'alleE': { const l = vrijVoor(t.dataset.d, OD[t.dataset.d].sexe); l.forEach(p => nieuweEntry(t.dataset.d, [p.id])); wijzig(); toast(`${l.length} speler${l.length === 1 ? '' : 's'} toegevoegd aan ${OD[t.dataset.d].naam.toLowerCase()}`); break; }
+    case 'winnaar': { const w = S.planning && S.planning.wedstrijden.find(x => x.id === t.dataset.id); if (!w) break; const k = t.dataset.k;
+      const volgendeBegonnen = S.planning.wedstrijden.some(x => x.d === w.d && x.fase === 'ronde' && x.rondeNr === w.rondeNr + 1 && x.gespeeld);
+      if (volgendeBegonnen) { toast('De volgende ronde is al begonnen; deze uitslag ligt vast'); break; }
+      if (winnaarKant(w) === k && w.gespeeld) { delete w.winKant; if (!w.score || w.score[0] === w.score[1]) { w.gespeeld = false; delete w.namen; delete w.zijden; } }
+      else { w.winKant = k; if (w.score && w.score[0] !== w.score[1] && (w.score[0] > w.score[1] ? 'a' : 'b') !== k) { delete w.score; w.sa = null; w.sb = null; } w.gespeeld = true; snapshot(w); toast(`${namenVan(w, k)} wint`); }
+      herindelenNaWijziging(w); wijzig(); break; }
+    case 'herindelen': { const d = t.dataset.d, r = Number(t.dataset.r); S.planning.wedstrijden.filter(x => x.d === d && x.fase === 'ronde' && x.rondeNr === r && !x.gespeeld).forEach(x => { delete x.ingedeeld; });
+      wijzig(); toast(`Ronde ${r + 1} opnieuw ingedeeld`); break; }
+    case 'koningLoten': koningOpnieuwLoten = true; maakPlanning(); toast('Startvolgorde opnieuw geloot'); break;
+    case 'zaalOpen': zaalOpen = true; render(); break;
+    case 'zaalSluit': zaalOpen = false; render(); break;
     case 'indeelOpen': indeelD = t.dataset.d; render(); window.scrollTo(0, 0); break;
     case 'indeelSluit': indeelD = null; render(); window.scrollTo(0, 0); break;
     case 'indeelAuto': if (S.indeling) delete S.indeling[t.dataset.d]; wijzig(); break;
@@ -1638,7 +1855,7 @@ document.addEventListener('click', e => {
     case 'koppelPoule': { const e = S.entries[id]; if (!e) break; if (t.dataset.p === '') delete e.poule; else e.poule = Number(t.dataset.p); wijzig(); break; }
     case 'samenstellen': case 'hussel': {
       const d = t.dataset.d, voor = actieveEntries(d).length;
-      if (t.dataset.actie === 'hussel') hussel(d); else samenstellen(d);
+      if (t.dataset.actie === 'hussel') hussel(d); else { samenstellen(d); koningDrietallen(d); }
       wijzig(); const n = actieveEntries(d).length;
       toast(t.dataset.actie === 'hussel' ? `Opnieuw gehusseld: ${n} koppels` : `${n - voor} koppel${n - voor === 1 ? '' : 's'} samengesteld voor ${OD[d].naam.toLowerCase()}`);
       break;
@@ -1685,6 +1902,9 @@ document.addEventListener('change', e => {
   if (el.dataset.vorm) {
     const d = el.dataset.vorm, oud = vormVan(d), nieuw = el.value; if (oud === nieuw) return;
     S.inst.vorm[d] = nieuw;
+    if (nieuw === 'koning') { VOLGORDE.forEach(x => { if (x !== d && S.inst.vorm[x] === 'koning') S.inst.vorm[x] = 'poule'; });
+      const anderen = VOLGORDE.filter(x => x !== d && Object.values(S.entries).some(e => e.d === x && !e.weg));
+      if (anderen.length) setTimeout(() => toast(`Koning van de baan speel je als enig onderdeel: ${anderen.map(x => OD[x].naam.toLowerCase()).join(', ')} doen niet mee (inschrijvingen blijven bewaard)`), 50); }
     // wisselende partners: inschrijving per speler in plaats van per koppel
     if ((oud === 'wisselend') !== (nieuw === 'wisselend') && OD[d].type !== 'E') {
       const ins = Object.values(S.entries).filter(e => e.d === d && !e.weg), spelers = [...new Set(ins.flatMap(e => e.leden))];
@@ -1696,7 +1916,7 @@ document.addEventListener('change', e => {
   }
   if (el.dataset.vopt) {
     const d = el.dataset.vopt, k = el.dataset.optnaam; S.inst.vormOpt[d] = { ...(S.inst.vormOpt[d] || {}) };
-    S.inst.vormOpt[d][k] = el.type === 'checkbox' ? el.checked : k === 'finaleWijze' ? el.value : k === 'rondes' ? Math.max(1, Math.min(30, Math.round(Number(el.value) || 1))) : Number(el.value);
+    S.inst.vormOpt[d][k] = el.type === 'checkbox' ? el.checked : k === 'finaleWijze' || k === 'richting' || k === 'overtal' ? el.value : k === 'rondes' ? Math.max(1, Math.min(30, Math.round(Number(el.value) || 1))) : Number(el.value);
     wijzig(); return;
   }
   if (el.dataset.poules) { S.inst.poules[el.dataset.poules] = el.value === 'auto' ? 'auto' : Number(el.value); wijzig(); return; }
@@ -1720,11 +1940,11 @@ document.addEventListener('change', e => {
     const had = !!w.score;
     w['s' + el.dataset.kant] = el.value === '' ? null : Math.max(0, Math.round(Number(el.value)));
     if (w.sa != null && w.sb != null) {
-      w.score = [w.sa, w.sb]; w.gespeeld = true; toast(`Uitslag ${w.sa}-${w.sb} opgeslagen`);
+      w.score = [w.sa, w.sb]; w.gespeeld = true; if (w.sa !== w.sb && w.winKant && w.winKant !== (w.sa > w.sb ? 'a' : 'b')) delete w.winKant; toast(`Uitslag ${w.sa}-${w.sb} opgeslagen`);
       snapshot(w);
-      bewaar(); setTimeout(render, 0); return; // na het verplaatsen van de cursor tekenen, zodat die in het nieuwe vak blijft
+      herindelenNaWijziging(w); bewaar(); setTimeout(render, 0); return; // na het verplaatsen van de cursor tekenen, zodat die in het nieuwe vak blijft
     }
-    if (had) { delete w.score; w.gespeeld = false; delete w.namen; delete w.zijden; bewaar(); setTimeout(render, 0); } else bewaar();
+    if (had) { delete w.score; if (!w.winKant) { w.gespeeld = false; delete w.namen; delete w.zijden; } bewaar(); setTimeout(render, 0); } else bewaar();
     return;
   }
   if (el.dataset.sexe) {
